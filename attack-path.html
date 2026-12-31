@@ -213,6 +213,20 @@ body[data-theme=dark] .signal{stroke:white}
 
 .modes{flex-wrap:wrap}
 #trace .node p,#request p,#deviceView article p{overflow-wrap:anywhere}
+#catalog{display:flex;align-items:center;gap:8px;max-width:830px;margin:14px auto 0;padding:0 14px}
+#catalog input{border:1px solid var(--rule);border-radius:8px;padding:10px 12px;background:var(--muted);color:var(--ink);font:inherit}
+#catalog input::placeholder{color:var(--dim)}
+#catalog button{padding:9px 13px}
+#catalog button:disabled{opacity:.45;cursor:default}
+#range{font:12px var(--anatomy-mono);color:var(--dim);text-align:center}
+#trace #reports{margin-top:8px}
+#trace #reports button{min-width:0;overflow-wrap:anywhere;padding:10px;gap:3px 7px;justify-content:start}
+@media(max-width:740px){
+ #catalog{flex-wrap:wrap;padding:0 9px;justify-content:center}
+ #catalog input{flex-basis:100%}
+ #trace #reports button{padding:8px 6px;font-size:13px}
+ #reports small{font-size:10px}
+}
 #trace .groups{margin:14px auto 0}
 #trace .rules{grid-template-columns:repeat(3,minmax(0,1fr));max-width:780px}
 #trace nav.examples.rules button{display:flex;justify-content:flex-start;gap:9px;padding:9px 12px}
@@ -228,9 +242,15 @@ body[data-theme=dark] .signal{stroke:white}
 }
 </style></head><body class="iso" data-theme="light"><main id="top"><div class="modes"><button id="traceBtn">Attack diagram</button><button id="routerBtn">Router cutaway</button><button id="skin">Dark mode</button></div><div id="trace" class="iso-plate"><header><span>Fig 01 &nbsp; / &nbsp; GL-MT3000</span><span>CannotLah &nbsp; / &nbsp; Attack model</span></header>
 <nav class="groups" aria-label="Example collection">
- <button id="cveGroup">CVE examples</button><button id="ruleGroup">Nine rules</button>
+ <button id="cveGroup">64 CVEs</button><button id="ruleGroup">Nine rules</button>
 </nav>
-<nav class="examples" aria-label="CVE examples"></nav>
+<div id="catalog" role="search" aria-label="CVE examples">
+ <input id="findCve" type="search" placeholder="Search by CVE, vendor or component" aria-label="Search by CVE, vendor or component" autocomplete="off">
+ <button id="earlier" aria-label="Previous CVE page">←</button>
+ <span id="range" role="status"></span>
+ <button id="later" aria-label="Next CVE page">→</button>
+</div>
+<nav id="reports" class="examples" aria-label="CVE examples"></nav>
 <nav class="examples rules" aria-label="Rule examples" hidden></nav>
 <div class="hero" aria-live="polite"><h1></h1><p class="dek"><a id="report" target="_blank" rel="noopener"></a> · <span></span></p></div><nav id="activity" aria-label="Activity" hidden><button>Outbound</button><button>Scheduled job</button></nav>
 <nav class="choices" aria-label="Request type"><button>Attack path</button><button>Normal request</button></nav><div id="diagramView"><div class="diagram"><div id="request"><svg class="key symbol" viewBox="-17 -17 34 34" aria-hidden="true"><path d="M-15 -10H15V10H-15Z M-15 -10L0 1L15 -10"/></svg><div><b></b><p></p></div></div><svg class="split" viewBox="0 0 1000 40" preserveAspectRatio="none" aria-hidden="true"><path d="M500 0V10Q500 18 492 18H258Q250 18 250 26V40 M500 0V10Q500 18 508 18H742Q750 18 750 26V40"/><path class="lightpath" pathLength="200" d="M500 0V10Q500 18 492 18H258Q250 18 250 26V40 M500 0V10Q500 18 508 18H742Q750 18 750 26V40"/></svg><div class="lanes"><div class="lane" data-side="0"><div class="laneTitle"><b>Without CannotLah</b><small>Vulnerable version</small></div><div class="chain"><div class="node n0"><div class="nodeicon"></div><div><b></b><p></p></div></div><div class="node n1"><div class="nodeicon"></div><div><b></b><p></p></div></div><div class="node n2"><div class="nodeicon"></div><div><b></b><p></p></div></div></div></div><div class="lane" data-side="1"><div class="laneTitle"><b>With CannotLah</b><small>Router test</small></div><div class="chain"><div class="node n0"><div class="nodeicon"></div><div><b></b><p></p></div></div><div class="node n1"><div class="nodeicon"></div><div><b></b><p></p></div></div><div class="node n2"><div class="nodeicon"></div><div><b></b><p></p></div></div></div></div></div></div><footer><button id="motion">Pause</button><button id="back" aria-label="Previous step">←</button><input aria-label="Request step" id="progress" type="range" min="0" max="3" step="1" value="0"><button id="next" aria-label="Next step">→</button><output id="phase"></output></footer></div>
@@ -347,11 +367,11 @@ function resetBoard(){
 play.onclick=()=>{playing=!playing;if(p>=1&&playing)p=0;last=0;draw();run()}
 bar.oninput=()=>{playing=false;p=bar.value/1000;draw()}
 document.onkeydown=e=>{
- if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.repeat)return
- if(/^[1-9]$/.test(e.key)) (selected.fn?ruleButtons:exampleButtons)[Number(e.key)-1]?.click()
+ if(e.target===search||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||e.repeat)return
+ if(/^[1-9]$/.test(e.key)) (selected.fn?ruleButtons:visibleButtons)[Number(e.key)-1]?.click()
 }
 
-// Each example pairs a historical impact with the corresponding router test.
+// The original four examples include links to the corresponding evidence.
 const examples = [
   {
     label: 'Downloads', cve: 'CVE-2025-25684', icon: 'download',
@@ -910,6 +930,814 @@ const rules=[
     }
   }
 ]
+// Research comparisons share the same two renderers as the four featured examples.
+const reports=[
+  {
+    "cve": "CVE-2026-11449",
+    "vendor": "GL.iNet",
+    "label": "LuCI system RPC",
+    "route": 1,
+    "issue": "The LuCI system interface allowed command injection through a remote call.",
+    "bad": "Request an arbitrary system command",
+    "impact": "LuCI runs the command",
+    "guard": "Fixed RPC methods",
+    "reason": "The broker accepts only named operations with fixed arguments.",
+    "good": "Request system status",
+    "result": "System status returned"
+  },
+  {
+    "cve": "CVE-2023-50445",
+    "vendor": "GL.iNet",
+    "label": "Crash logs",
+    "route": 1,
+    "issue": "Shell injection affected crash logs, system logs and online updates.",
+    "bad": "Attach a command to a crash log request",
+    "impact": "The log reader runs extra code",
+    "guard": "Fixed log reader",
+    "reason": "A dedicated reader opens the chosen log without starting a shell.",
+    "good": "Read recent crash records",
+    "result": "Crash records returned"
+  },
+  {
+    "cve": "CVE-2026-18598",
+    "vendor": "GL.iNet",
+    "label": "System log filter",
+    "route": 1,
+    "issue": "The system log reader treated a module filter as command text.",
+    "bad": "Supply a command as a module filter",
+    "impact": "The log filter runs a command",
+    "guard": "Known modules",
+    "reason": "The reader matches the filter against registered modules and filters records directly.",
+    "good": "Select a known log module",
+    "result": "Matching records returned"
+  },
+  {
+    "cve": "CVE-2026-18599",
+    "vendor": "GL.iNet",
+    "label": "Log record size",
+    "route": 1,
+    "issue": "The log settings handler passed the record size to a shell.",
+    "bad": "Send command text as the record size",
+    "impact": "A settings change runs code",
+    "guard": "Numeric size",
+    "reason": "The handler accepts only an integer within the storage limit.",
+    "good": "Choose a supported record size",
+    "result": "Log limit saved"
+  },
+  {
+    "cve": "CVE-2025-2850",
+    "vendor": "GL.iNet",
+    "label": "Download access",
+    "route": 0,
+    "issue": "The download interface failed to enforce access rights.",
+    "bad": "Request an export without permission",
+    "impact": "An unauthorized download succeeds",
+    "guard": "Export permission",
+    "reason": "The file service checks that the session can read the requested export.",
+    "good": "Fetch an authorized export",
+    "result": "Approved export returned"
+  },
+  {
+    "cve": "CVE-2024-39228",
+    "vendor": "GL.iNet",
+    "label": "OpenVPN validation",
+    "route": 1,
+    "issue": "The OpenVPN configuration checks allowed shell injection.",
+    "bad": "Ask the validator to execute profile text",
+    "impact": "Validation runs a command",
+    "guard": "Isolated parser",
+    "reason": "The validator reads profile data in a process that cannot start programs.",
+    "good": "Validate a supported VPN profile",
+    "result": "Profile validation completes"
+  },
+  {
+    "cve": "CVE-2026-11406",
+    "vendor": "GL.iNet",
+    "label": "OpenVPN import",
+    "route": 1,
+    "issue": "The OpenVPN client import workflow allowed command injection.",
+    "bad": "Import a profile containing a command",
+    "impact": "The importer runs extra code",
+    "guard": "Import schema",
+    "reason": "The importer copies only supported data fields into a new profile.",
+    "good": "Import approved client settings",
+    "result": "Client profile imported"
+  },
+  {
+    "cve": "CVE-2026-18601",
+    "vendor": "GL.iNet",
+    "label": "OpenVPN filename",
+    "route": 1,
+    "issue": "The OpenVPN plugin used a supplied filename in a shell command during validation.",
+    "bad": "Include command text in a filename",
+    "impact": "A file check starts a command",
+    "guard": "Staged file ID",
+    "reason": "The validator accepts a reference to an existing staged file and opens it directly.",
+    "good": "Select a staged profile",
+    "result": "Selected file checked"
+  },
+  {
+    "cve": "CVE-2026-18602",
+    "vendor": "GL.iNet",
+    "label": "OpenVPN suggestions",
+    "route": 1,
+    "issue": "A hostname used to recommend an OpenVPN configuration could trigger a command.",
+    "bad": "Pass command text as a hostname",
+    "impact": "A recommendation runs code",
+    "guard": "Host validation",
+    "reason": "The lookup accepts a valid hostname and uses a resolver API.",
+    "good": "Look up a known VPN host",
+    "result": "Suggested settings returned"
+  },
+  {
+    "cve": "CVE-2026-18615",
+    "vendor": "GL.iNet",
+    "label": "WireGuard key setup",
+    "route": 1,
+    "issue": "The WireGuard server exposed a command injection flaw during public key generation.",
+    "bad": "Send command text in the key field",
+    "impact": "Key setup runs unwanted code",
+    "guard": "Typed key input",
+    "reason": "The key service accepts only a correctly formatted key through a dedicated API.",
+    "good": "Supply a valid key",
+    "result": "Public key returned"
+  },
+  {
+    "cve": "CVE-2026-18616",
+    "vendor": "GL.iNet",
+    "label": "WireGuard peers",
+    "route": 1,
+    "issue": "The WireGuard peer editor passed public key input into a shell command.",
+    "bad": "Submit command text as a peer key",
+    "impact": "A peer edit starts a command",
+    "guard": "Peer key format",
+    "reason": "The editor validates the public key and passes key data directly to the peer service.",
+    "good": "Register a valid peer key",
+    "result": "Peer settings saved"
+  },
+  {
+    "cve": "CVE-2024-39226",
+    "vendor": "GL.iNet",
+    "label": "Site-to-site API",
+    "route": 1,
+    "issue": "The site-to-site API allowed callers to inject shell commands.",
+    "bad": "Send a shell command as a network operation",
+    "impact": "The router executes the command",
+    "guard": "Named operations",
+    "reason": "The API dispatches only supported site-to-site operations to dedicated handlers.",
+    "good": "Request site-to-site status",
+    "result": "Link status returned"
+  },
+  {
+    "cve": "CVE-2026-11447",
+    "vendor": "GL.iNet",
+    "label": "Wi-Fi device lookup",
+    "route": 1,
+    "issue": "The wireless information backend used a device name in a shell command.",
+    "bad": "Insert command text in a device name",
+    "impact": "A radio lookup executes code",
+    "guard": "Radio inventory",
+    "reason": "The backend resolves a radio ID from its local device list.",
+    "good": "Select an installed radio",
+    "result": "Wireless details returned"
+  },
+  {
+    "cve": "CVE-2026-12186",
+    "vendor": "GL.iNet",
+    "label": "Tor region settings",
+    "route": 1,
+    "issue": "The Tor proxy settings handler allowed command injection when changing the country.",
+    "bad": "Enter command text as a country",
+    "impact": "A region change starts a command",
+    "guard": "Country list",
+    "reason": "The settings service accepts only country codes from its supported list.",
+    "good": "Select a supported country",
+    "result": "Proxy region updated"
+  },
+  {
+    "cve": "CVE-2026-156901",
+    "vendor": "GL.iNet",
+    "label": "AstroWarp address",
+    "route": 1,
+    "issue": "The AstroWarp virtual IP lookup allowed command injection.",
+    "bad": "Attach a command to an address query",
+    "impact": "An address lookup runs code",
+    "guard": "Fixed address query",
+    "reason": "A dedicated API reads virtual address data without interpreting command text.",
+    "good": "Request the virtual IP address",
+    "result": "Virtual address returned"
+  },
+  {
+    "cve": "CVE-2026-18600",
+    "vendor": "GL.iNet",
+    "label": "Network switch",
+    "route": 1,
+    "issue": "The network plugin passed a switch selector into commands for device information and status.",
+    "bad": "Add command text to a switch selector",
+    "impact": "Status lookup runs a command",
+    "guard": "Switch inventory",
+    "reason": "The status reader resolves the requested switch from a fixed device list.",
+    "good": "Check a registered switch",
+    "result": "Switch status returned"
+  },
+  {
+    "cve": "CVE-2026-18614",
+    "vendor": "GL.iNet",
+    "label": "Echo service port",
+    "route": 1,
+    "issue": "The site-to-site echo server accepted command text in the port field.",
+    "bad": "Supply a command as a port number",
+    "impact": "Service startup executes code",
+    "guard": "Port validation",
+    "reason": "The service accepts only approved numeric ports in the configured range.",
+    "good": "Select an approved echo port",
+    "result": "Echo service enabled"
+  },
+  {
+    "cve": "CVE-2026-19981",
+    "vendor": "GL.iNet",
+    "label": "Wi-Fi power schedule",
+    "route": 1,
+    "issue": "The Wi-Fi timer exposed command injection in power settings used by scheduled tasks.",
+    "bad": "Store command text as a power setting",
+    "impact": "The timer runs an extra command",
+    "guard": "Power settings",
+    "reason": "The scheduler stores only supported radio power values for each time slot.",
+    "good": "Schedule a valid power change",
+    "result": "Radio schedule saved"
+  },
+  {
+    "cve": "CVE-2026-11448",
+    "vendor": "GL.iNet",
+    "label": "MiniDLNA paths",
+    "route": 1,
+    "issue": "The media server allowed command injection during directory resolution.",
+    "bad": "Supply command text as a media path",
+    "impact": "A path lookup runs a command",
+    "guard": "Media roots",
+    "reason": "The resolver opens a registered media directory using filesystem calls.",
+    "good": "Select a registered media folder",
+    "result": "Media directory resolved"
+  },
+  {
+    "cve": "CVE-2026-11451",
+    "vendor": "GL.iNet",
+    "label": "FTP directory",
+    "route": 1,
+    "issue": "The FTP handler used a media directory value in a configuration command.",
+    "bad": "Embed a command in the FTP directory",
+    "impact": "FTP setup runs extra code",
+    "guard": "Share selection",
+    "reason": "The service maps a share ID to an approved directory and writes the setting directly.",
+    "good": "Choose an approved FTP share",
+    "result": "FTP directory saved"
+  },
+  {
+    "cve": "CVE-2026-18686",
+    "vendor": "GL.iNet",
+    "label": "NAS account creation",
+    "route": 1,
+    "issue": "The NAS web interface allowed command injection when adding a user.",
+    "bad": "Attach a command to a new account request",
+    "impact": "Account creation runs code",
+    "guard": "Account schema",
+    "reason": "The account service accepts only defined user fields and calls a fixed account API.",
+    "good": "Submit a valid NAS account",
+    "result": "NAS account created"
+  },
+  {
+    "cve": "CVE-2026-19983",
+    "vendor": "GL.iNet",
+    "label": "NAS commands",
+    "route": 1,
+    "issue": "The network storage service let request data change the command it ran.",
+    "bad": "Run an extra NAS command",
+    "impact": "Unapproved command runs",
+    "guard": "Fixed NAS actions",
+    "reason": "The storage helper accepts only named operations with fixed arguments.",
+    "good": "List shared folders",
+    "result": "Folder list returned"
+  },
+  {
+    "cve": "CVE-2026-12187",
+    "vendor": "GL.iNet",
+    "label": "Online upgrades",
+    "route": 1,
+    "issue": "The online firmware updater treated some input as command text.",
+    "bad": "Add a command to an update",
+    "impact": "Updater runs extra code",
+    "guard": "Fixed update task",
+    "reason": "The updater runs a fixed task and accepts only a release identifier.",
+    "good": "Select a listed release",
+    "result": "Update task starts"
+  },
+  {
+    "cve": "CVE-2026-18612",
+    "vendor": "GL.iNet",
+    "label": "Package manager",
+    "route": 1,
+    "issue": "Plugin installation and removal requests could inject commands into package operations.",
+    "bad": "Run a command during install",
+    "impact": "Installer runs extra code",
+    "guard": "Package catalog",
+    "reason": "The installer looks up each package by its catalog identifier.",
+    "good": "Install a listed plugin",
+    "result": "Plugin installed"
+  },
+  {
+    "cve": "CVE-2026-18613",
+    "vendor": "GL.iNet",
+    "label": "Plugin settings",
+    "route": 2,
+    "issue": "The plugin settings handler accepted injected configuration data.",
+    "bad": "Supply an extra setting",
+    "impact": "Unapproved setting saved",
+    "guard": "Settings schema",
+    "reason": "The service rejects fields outside the plugin’s settings schema.",
+    "good": "Save a supported setting",
+    "result": "Preference saved"
+  },
+  {
+    "cve": "CVE-2026-18684",
+    "vendor": "GL.iNet",
+    "label": "Modem profiles",
+    "route": 1,
+    "issue": "The modem service could run extra commands while deleting a profile.",
+    "bad": "Add a command to removal",
+    "impact": "Modem runs extra code",
+    "guard": "Profile lookup",
+    "reason": "The helper removes only a profile selected from its own inventory.",
+    "good": "Remove a saved profile",
+    "result": "Profile removed"
+  },
+  {
+    "cve": "CVE-2026-18685",
+    "vendor": "GL.iNet",
+    "label": "Modem upgrades",
+    "route": 1,
+    "issue": "The modem upgrade handler let input alter the command it executed.",
+    "bad": "Alter the upgrade command",
+    "impact": "Modem updater runs code",
+    "guard": "Upgrade options",
+    "reason": "The helper accepts a fixed set of modem upgrade options.",
+    "good": "Select an approved upgrade",
+    "result": "Modem upgrade starts"
+  },
+  {
+    "cve": "CVE-2023-50922",
+    "vendor": "GL.iNet",
+    "label": "Scheduled tasks",
+    "route": 0,
+    "issue": "A stolen admin session let an upload register code for scheduled execution.",
+    "bad": "Upload a scheduled task",
+    "impact": "Unapproved job runs",
+    "guard": "Upload isolation",
+    "reason": "The upload service can write only to storage outside the scheduler’s job directory.",
+    "good": "Save a document",
+    "result": "Document stored"
+  },
+  {
+    "cve": "CVE-2026-11450",
+    "vendor": "GL.iNet",
+    "label": "RPC library loading",
+    "route": 1,
+    "issue": "The RPC library loader let a request influence which code it loaded.",
+    "bad": "Request an unlisted library",
+    "impact": "Foreign code loads",
+    "guard": "Library registry",
+    "reason": "The loader resolves approved methods to preselected libraries.",
+    "good": "Call a registered method",
+    "result": "Trusted library loads"
+  },
+  {
+    "cve": "CVE-2026-19980",
+    "vendor": "GL.iNet",
+    "label": "Language updates",
+    "route": 1,
+    "issue": "The language updater accepted code through its scheduling fields.",
+    "bad": "Send code as a time value",
+    "impact": "Scheduler runs extra code",
+    "guard": "Schedule validation",
+    "reason": "The updater accepts only valid hour, minute and weekday values.",
+    "good": "Set a weekly update time",
+    "result": "Update scheduled"
+  },
+  {
+    "cve": "CVE-2026-11452",
+    "vendor": "GL.iNet",
+    "label": "Password changes",
+    "route": 1,
+    "issue": "The password handler let input reach a command interpreter.",
+    "bad": "Trigger a shell during reset",
+    "impact": "Shell command runs",
+    "guard": "Password API",
+    "reason": "The helper passes the password directly to an account API as data.",
+    "good": "Set an authorized password",
+    "result": "Password changed"
+  },
+  {
+    "cve": "CVE-2024-39227",
+    "vendor": "GL.iNet",
+    "label": "CGI permissions",
+    "route": 2,
+    "issue": "The management CGI accepted privileged requests from unauthenticated callers.",
+    "bad": "Call CGI without a session",
+    "impact": "Privileged code runs",
+    "guard": "Session check",
+    "reason": "The gateway checks session and method permissions before dispatch.",
+    "good": "Request status after login",
+    "result": "Status returned"
+  },
+  {
+    "cve": "CVE-2024-39225",
+    "vendor": "GL.iNet",
+    "label": "Remote code execution",
+    "route": 1,
+    "issue": "The report describes remote code execution across multiple GL.iNet products.",
+    "bad": "Request arbitrary code execution",
+    "impact": "Untrusted code runs",
+    "guard": "Execution policy",
+    "reason": "The service can invoke only approved operations through a fixed helper.",
+    "good": "Request a status check",
+    "result": "Status check completes"
+  },
+  {
+    "cve": "CVE-2023-50921",
+    "vendor": "GL.iNet",
+    "label": "Account creation",
+    "route": 2,
+    "issue": "The user creation interface let callers gain root privileges.",
+    "bad": "Create a root account",
+    "impact": "Root access granted",
+    "guard": "Role limits",
+    "reason": "The account service confines new accounts to approved roles.",
+    "good": "Create a viewer account",
+    "result": "Viewer account created"
+  },
+  {
+    "cve": "CVE-2024-45260",
+    "vendor": "GL.iNet",
+    "label": "Group permissions",
+    "route": 2,
+    "issue": "Users outside authorized groups could invoke restricted device interfaces.",
+    "bad": "Call an admin method as a viewer",
+    "impact": "Restricted method runs",
+    "guard": "Group membership",
+    "reason": "The gateway checks membership in the group required by each method.",
+    "good": "Read status as a viewer",
+    "result": "Status returned"
+  },
+  {
+    "cve": "CVE-2026-11505",
+    "vendor": "GL.iNet",
+    "label": "NAS credentials",
+    "route": 2,
+    "issue": "The network storage service used a hard-coded cryptographic key.",
+    "bad": "Use a shared service key",
+    "impact": "Shared credential accepted",
+    "guard": "Device credentials",
+    "reason": "The service trusts only credentials provisioned for this device.",
+    "good": "Present this device’s credential",
+    "result": "Service request accepted"
+  },
+  {
+    "cve": "CVE-2026-156898",
+    "vendor": "GL.iNet",
+    "label": "MQTT permissions",
+    "route": 2,
+    "issue": "The EMQX message handler applied incorrect authorization checks.",
+    "bad": "Publish outside an assigned topic",
+    "impact": "Unauthorized message sent",
+    "guard": "Topic permissions",
+    "reason": "The broker checks the client’s permission to publish on the requested topic.",
+    "good": "Publish on an assigned topic",
+    "result": "Message delivered"
+  },
+  {
+    "cve": "CVE-2024-27356",
+    "vendor": "GL.iNet",
+    "label": "Log exports",
+    "route": 0,
+    "issue": "Downloaded logs could reveal sensitive user information.",
+    "bad": "Download private logs",
+    "impact": "User data exposed",
+    "guard": "Export selection",
+    "reason": "The export service returns only an approved report with private fields removed.",
+    "good": "Download a redacted report",
+    "result": "Report returned"
+  },
+  {
+    "cve": "CVE-2024-45259",
+    "vendor": "GL.iNet",
+    "label": "Download cleanup",
+    "route": 0,
+    "issue": "The download interface allowed arbitrary file deletion.",
+    "bad": "Delete an unrelated file",
+    "impact": "Protected file deleted",
+    "guard": "File ownership",
+    "reason": "Cleanup removes only the temporary export created for this request.",
+    "good": "Clean up the current export",
+    "result": "Temporary file removed"
+  },
+  {
+    "cve": "CVE-2025-25685",
+    "vendor": "GL.iNet",
+    "label": "Samba shares",
+    "route": 0,
+    "issue": "Links on an external Samba share could expose files outside the shared directory.",
+    "bad": "Follow a link outside the share",
+    "impact": "Private file exposed",
+    "guard": "Share boundary",
+    "reason": "The file service confines reads to the shared directory during path resolution.",
+    "good": "Read a file inside the share",
+    "result": "Shared file returned"
+  },
+  {
+    "cve": "CVE-2026-19979",
+    "vendor": "GL.iNet",
+    "label": "WebDAV transfers",
+    "route": 0,
+    "issue": "WebDAV copy and move operations could bypass authorization checks.",
+    "bad": "Copy into a restricted folder",
+    "impact": "Unauthorized copy created",
+    "guard": "Transfer permissions",
+    "reason": "The service checks read permission at the source and write permission at the destination.",
+    "good": "Copy between permitted folders",
+    "result": "Copy completed"
+  },
+  {
+    "cve": "CVE-2025-2851",
+    "vendor": "GL.iNet",
+    "label": "Plugin RPC memory",
+    "route": 2,
+    "issue": "The plugin RPC handler could write beyond a memory buffer.",
+    "bad": "Send an oversized plugin request",
+    "impact": "Plugin memory corrupted",
+    "guard": "Buffer limits",
+    "reason": "The handler compares the input length with available space before copying.",
+    "good": "Send a bounded plugin request",
+    "result": "Plugin request processed"
+  },
+  {
+    "cve": "CVE-2023-20198",
+    "vendor": "Cisco",
+    "label": "IOS XE accounts",
+    "route": 2,
+    "issue": "An IOS XE web interface flaw let unauthenticated users create local accounts.",
+    "bad": "Create an account without signing in",
+    "impact": "Unauthorized account created",
+    "guard": "Admin session",
+    "reason": "The account service checks for an active administrator session before creating a user.",
+    "good": "Admin adds an operator",
+    "result": "Operator account created"
+  },
+  {
+    "cve": "CVE-2023-20273",
+    "vendor": "Cisco",
+    "label": "IOS XE web commands",
+    "route": 1,
+    "issue": "The IOS XE web interface let signed-in users inject commands that ran as root.",
+    "bad": "Submit a change with an extra command",
+    "impact": "Command runs as root",
+    "guard": "Fixed operations",
+    "reason": "The privileged helper accepts named operations with exact arguments and rejects extra commands.",
+    "good": "Submit a valid setting",
+    "result": "Setting saved"
+  },
+  {
+    "cve": "CVE-2023-4498",
+    "vendor": "Tenda",
+    "label": "N300 admin pages",
+    "route": 2,
+    "issue": "The N300 VDSL2 router exposed private management pages to visitors without a session.",
+    "bad": "Guest requests a private page",
+    "impact": "Private page exposed",
+    "guard": "Page access",
+    "reason": "The server checks the session before returning each private page.",
+    "good": "Signed-in admin opens settings",
+    "result": "Settings displayed"
+  },
+  {
+    "cve": "CVE-2025-13184",
+    "vendor": "TOTOLINK",
+    "label": "X5000R Telnet",
+    "route": 2,
+    "issue": "The X5000R allowed anonymous activation of Telnet and exposed privileged access.",
+    "bad": "Guest asks to start Telnet",
+    "impact": "Privileged shell exposed",
+    "guard": "Service policy",
+    "reason": "The service manager rejects requests to start an unapproved remote shell.",
+    "good": "Admin checks service status",
+    "result": "Status returned"
+  },
+  {
+    "cve": "CVE-2022-20842",
+    "vendor": "Cisco",
+    "label": "RV web interface",
+    "route": 2,
+    "issue": "Invalid web requests could restart RV340 and RV345 series routers or trigger code execution.",
+    "bad": "Send malformed management data",
+    "impact": "Router restarts",
+    "guard": "Request validation",
+    "reason": "The panel checks field sizes and structure before passing data to its management handler.",
+    "good": "Open a valid status request",
+    "result": "Router status displayed"
+  },
+  {
+    "cve": "CVE-2022-20827",
+    "vendor": "Cisco",
+    "label": "RV web filter",
+    "route": 1,
+    "issue": "The RV web filter database updater accepted input that could run commands as root.",
+    "bad": "Include a command in an update request",
+    "impact": "Privileged command runs",
+    "guard": "Fixed updater",
+    "reason": "The update service accepts a database refresh request with no caller-supplied command.",
+    "good": "Refresh the web filter database",
+    "result": "Filter database updated"
+  },
+  {
+    "cve": "CVE-2022-20841",
+    "vendor": "Cisco",
+    "label": "RV provisioning",
+    "route": 1,
+    "issue": "The RV Open Plug and Play module could run commands from tampered provisioning data.",
+    "bad": "Receive altered provisioning data",
+    "impact": "Unapproved command runs",
+    "guard": "Provisioning schema",
+    "reason": "The provisioner accepts only defined settings and rejects command fields.",
+    "good": "Receive approved settings",
+    "result": "Settings applied"
+  },
+  {
+    "cve": "CVE-2025-10547",
+    "vendor": "DrayTek",
+    "label": "Vigor CGI parser",
+    "route": 1,
+    "issue": "An uninitialized value in the Vigor CGI parser could corrupt memory and allow code execution.",
+    "bad": "Process incomplete CGI arguments",
+    "impact": "Parser memory corrupted",
+    "guard": "Argument checks",
+    "reason": "The parser initializes argument state and rejects incomplete input before processing it.",
+    "good": "Submit complete CGI arguments",
+    "result": "Request processed"
+  },
+  {
+    "cve": "CVE-2025-13942",
+    "vendor": "Zyxel",
+    "label": "EX3510-B0 UPnP",
+    "route": 1,
+    "issue": "The EX3510-B0 UPnP service could pass remote request data to the operating system as commands.",
+    "bad": "Send a command inside a UPnP request",
+    "impact": "System command runs",
+    "guard": "UPnP action list",
+    "reason": "The service maps each approved UPnP action to a fixed operation and rejects command input.",
+    "good": "Request device information",
+    "result": "Device details returned"
+  },
+  {
+    "cve": "CVE-2024-5227",
+    "vendor": "TP-Link",
+    "label": "ER605 PPTP login",
+    "route": 1,
+    "issue": "On ER605 routers using PPTP with LDAP, the login handler could interpret usernames as commands.",
+    "bad": "Submit a command as a username",
+    "impact": "VPN process runs code",
+    "guard": "Username handling",
+    "reason": "The login handler passes a validated username to LDAP as data and never invokes a shell.",
+    "good": "Sign in with valid credentials",
+    "result": "VPN login succeeds"
+  },
+  {
+    "cve": "CVE-2024-1179",
+    "vendor": "TP-Link",
+    "label": "ER605 DHCPv6 client",
+    "route": 2,
+    "issue": "The ER605 DHCPv6 client could overrun a buffer while copying an oversized option.",
+    "bad": "Receive an oversized DHCPv6 option",
+    "impact": "Client memory corrupted",
+    "guard": "Option length",
+    "reason": "The client compares the option length with the destination buffer before copying.",
+    "good": "Receive a valid lease offer",
+    "result": "Lease offer processed"
+  },
+  {
+    "cve": "CVE-2024-3912",
+    "vendor": "ASUS",
+    "label": "Firmware upload",
+    "route": 0,
+    "issue": "Affected ASUS routers accepted unauthorized firmware uploads that could lead to command execution.",
+    "bad": "Upload firmware without signing in",
+    "impact": "Untrusted image accepted",
+    "guard": "Update authority",
+    "reason": "The updater checks the administrator session and image signature before staging the upload.",
+    "good": "Admin uploads a signed update",
+    "result": "Update staged"
+  },
+  {
+    "cve": "CVE-2025-6982",
+    "vendor": "TP-Link",
+    "label": "Archer configuration",
+    "route": 0,
+    "issue": "Archer C50 and C20 routers used embedded credentials that exposed encrypted configuration files.",
+    "bad": "Open a backup with shared credentials",
+    "impact": "Private settings exposed",
+    "guard": "Device credentials",
+    "reason": "The backup service binds access to the original device and rejects shared credentials.",
+    "good": "Owner opens a local backup",
+    "result": "Backup opened"
+  },
+  {
+    "cve": "CVE-2025-30237",
+    "vendor": "TP-Link",
+    "label": "Aginet web access",
+    "route": 2,
+    "issue": "Some Aginet management endpoints skipped authentication for privileged operations.",
+    "bad": "Request a privileged action without a session",
+    "impact": "Guest gains admin access",
+    "guard": "Session check",
+    "reason": "Every privileged handler validates the session before dispatching a request.",
+    "good": "Admin submits an approved change",
+    "result": "Change applied"
+  },
+  {
+    "cve": "CVE-2025-30238",
+    "vendor": "TP-Link",
+    "label": "Aginet user roles",
+    "route": 2,
+    "issue": "Aginet accounts with limited rights could perform administrative actions.",
+    "bad": "Viewer creates an administrator",
+    "impact": "New administrator added",
+    "guard": "Role check",
+    "reason": "The account service checks the caller’s role before granting administrative rights.",
+    "good": "Viewer checks device status",
+    "result": "Device status returned"
+  },
+  {
+    "cve": "CVE-2025-30239",
+    "vendor": "TP-Link",
+    "label": "Aginet key storage",
+    "route": 0,
+    "issue": "Aginet firmware contained embedded keys that exposed sensitive stored settings.",
+    "bad": "Read private settings using a shared key",
+    "impact": "Stored credentials exposed",
+    "guard": "Key isolation",
+    "reason": "The settings service uses a device-specific key kept outside the firmware image.",
+    "good": "Authorized service reads its settings",
+    "result": "Service settings returned"
+  },
+  {
+    "cve": "CVE-2025-30240",
+    "vendor": "TP-Link",
+    "label": "Aginet USB sharing",
+    "route": 0,
+    "issue": "The Aginet USB sharing service followed symbolic links into private system files.",
+    "bad": "Read a link outside the USB share",
+    "impact": "System file exposed",
+    "guard": "Share boundary",
+    "reason": "The file service confines reads to the shared directory and rejects links that leave it.",
+    "good": "Read a document on the USB share",
+    "result": "Document returned"
+  },
+  {
+    "cve": "CVE-2025-30241",
+    "vendor": "TP-Link",
+    "label": "Aginet web commands",
+    "route": 1,
+    "issue": "Aginet web components could run commands embedded in input from a signed-in user.",
+    "bad": "Submit settings with a command",
+    "impact": "Elevated command runs",
+    "guard": "Typed settings",
+    "reason": "The helper accepts only predefined setting values and rejects executable instructions.",
+    "good": "Submit a valid setting value",
+    "result": "Setting updated"
+  }
+]
+function reportPath(report,normal){
+ const {label,route,guard,issue,bad,impact,good,result,reason}=report
+ const icon=['log','exec','net'][route]
+ const request=normal?good:bad
+ const effect=normal?result:impact
+ const decision=normal?'Allowed':'Blocked'
+ const outcome=normal?result:'Request blocked'
+ const action=['File access','Program execution','Service access'][route]
+ return {
+  title:report.vendor+' · '+label,lead:issue,origin:request,originSub:action,
+  steps:['Request',label,guard,decision],
+  board:{route,icon,target:label,service:report.vendor,guard,factory:'No check',
+         detail:[request,reason]},
+  sides:[
+   [['request','Direct request',request],[icon,label,normal?'The component handles the normal request directly.':issue],
+    [normal?'allow':icon,effect,'The operation proceeds without the control.']],
+   [['request','Checked request',request],['shield',guard,reason],
+    [normal?'allow':'stop',outcome,normal?'The request meets the control’s conditions.':'The request fails the check.']]
+  ]
+ }
+}
+for(const report of reports){
+ examples.push({...report,icon:['log','exec','net'][report.route],
+   attack:reportPath(report,false), normal:reportPath(report,true)})
+}
 let selected=examples[0],activity=0
 function rulePath(rule){
  const job=activity===1
@@ -936,6 +1764,7 @@ function rulePath(rule){
  }
 }
 function laneLabel(side){
+ if(selected.vendor)return side?'Control model':selected.vendor
  if(selected.fn)return side?'Rule check':'Unchecked'
  return side ? (selected.evidence?'RPC policy':'Router test') : (scenario?'Factory panel':'Vulnerable version')
 }
@@ -957,7 +1786,16 @@ const ruleButtons=rules.map((rule,i)=>{
 })
 function loadCollection(){
  const [group,id]=location.hash.slice(1).split('/')
- choose(group==='rules' ? rules.find(rule=>rule.id===id)||rules[0] : examples[0])
+ if(group==='rules'){
+  choose(rules.find(rule=>rule.id===id)||rules[0])
+  return
+ }
+ scenario=0
+ search.value=''
+ matches=examples
+ const index=Math.max(0,examples.findIndex(e=>e.cve===id))
+ renderPage(Math.floor(index/pageSize))
+ choose(examples[index])
 }
 window.addEventListener('hashchange',loadCollection)
 one('#ruleGroup').onclick=()=>{if(!selected.fn)location.hash='rules'}
@@ -965,13 +1803,45 @@ one('#cveGroup').onclick=()=>{if(selected.fn){scenario=0;location.hash='cves'}}
 all('#activity button').forEach((button,i)=>button.onclick=()=>{activity=i;resetTrace()})
 
 const activePath=()=>selected.fn ? rulePath(selected) : scenario ? selected.normal : selected.attack
+const search=one('#findCve'), pageSize=4
+let matches=examples,page=0,visibleButtons=[]
+function selectReport(example){
+ history.replaceState(null,'','#cves/'+example.cve)
+ choose(example)
+}
 const exampleButtons=examples.map(example=>{
  const button=document.createElement('button')
- button.innerHTML=iconMap[example.icon]+'<b>'+example.label+'</b><small>'+example.cve+'</small>'
- button.onclick=()=>{selected=example;resetTrace()}
- one('.examples').append(button)
+ button.innerHTML=iconMap[example.icon]+'<b></b><small></small>'
+ button.querySelector('b').textContent=example.label
+ button.querySelector('small').textContent=example.cve
+ button.onclick=()=>selectReport(example)
  return button
 })
+function renderPage(index){
+ page=index
+ const start=page*pageSize
+ visibleButtons=matches.slice(start,start+pageSize).map(e=>exampleButtons[examples.indexOf(e)])
+ one('#reports').replaceChildren(...visibleButtons)
+ one('#earlier').disabled=!page
+ one('#later').disabled=start+pageSize>=matches.length
+ one('#range').textContent=matches.length?
+  (start+1)+'–'+(start+visibleButtons.length)+' of '+matches.length:'No matches · keeping current example'
+}
+function browse(index){
+ renderPage(index)
+ if(matches.length)selectReport(matches[index*pageSize])
+ else updateCaption()
+}
+one('#earlier').onclick=()=>browse(page-1)
+one('#later').onclick=()=>browse(page+1)
+search.oninput=()=>{
+ const words=search.value.toLowerCase().trim().split(/\s+/)
+ matches=examples.filter(e=>{
+  const text=[e.cve,e.vendor||'GL.iNet',e.label,e.issue||e.attack.lead].join(' ').toLowerCase()
+  return words.every(word=>text.includes(word))
+ })
+ browse(0)
+}
 let scenario=0,step=0,clock=0,go=!reduced.matches,front=true,seen=true,raf=0,prev=0
 function align(){
  const nodes=all('.node')
@@ -994,7 +1864,8 @@ function refresh(){
  const s=activePath()
  exampleButtons.forEach((b,i)=>b.setAttribute('aria-pressed',examples[i]===selected))
  const rule=!!selected.fn
- one('.examples').hidden=rule
+ one('#catalog').hidden=rule
+ one('#reports').hidden=rule
  one('.rules').hidden=!rule
  one('#ruleGroup').setAttribute('aria-pressed',rule)
  one('#cveGroup').setAttribute('aria-pressed',!rule)
@@ -1006,16 +1877,16 @@ function refresh(){
  const repo='https://github.com/Hari-Nagarajan/cannot-lah/blob/main/'
  one('#report').textContent=(rule?selected.fn:selected.cve)+' ↗'
  one('#report').href=rule?repo+'tools/backlog_rules.py':'https://nvd.nist.gov/vuln/detail/'+selected.cve
- one('.context span').textContent=rule?s.origin+' · '+s.board.detail[1]:selected.result
- one('.context a').textContent=rule?'Rule tests':selected.evidence||'Tested on 4.9.0-op24'
- one('.context a').href=rule?repo+'tests/test_backlog_rules.py':selected.source||repo+'docs/testing.md#web-panel'
+ one('.context span').textContent=rule?s.origin+' · '+s.board.detail[1]:selected.vendor?selected.reason:selected.result
+ one('.context a').textContent=rule?'Rule tests':selected.vendor?'Impact catalog':selected.evidence||'Tested on 4.9.0-op24'
+ one('.context a').href=rule?repo+'tests/test_backlog_rules.py':selected.vendor?repo+'docs/impact-coverage.md':selected.source||repo+'docs/testing.md#web-panel'
  all('.lane small').forEach((el,i)=>el.textContent=laneLabel(i))
- const headings=rule?['Without the rule','With the rule']:['Without CannotLah','With CannotLah']
+ const headings=selected.vendor?['Without control','With control']:rule?['Without the rule','With the rule']:['Without CannotLah','With CannotLah']
  all('.laneTitle b').forEach((el,i)=>el.textContent=headings[i])
  all('#deviceView h2').forEach((el,i)=>el.textContent=headings[i])
  updateCaption()
  one('#request svg').outerHTML=iconMap[activity?'log':selected.icon]
- one('#trace header span:last-child').textContent=rule?selected.label:scenario?'CannotLah  /  Normal request':'CannotLah  /  Attack model'
+ one('#trace header span:last-child').textContent=rule?selected.label:selected.vendor?selected.cve:scenario?'CannotLah  /  Normal request':'CannotLah  /  Attack model'
  trace.dataset.mode=scenario;choices.forEach((b,i)=>b.setAttribute('aria-pressed',i===scenario))
  one('.hero h1').textContent=s.title
  one('.hero .dek span').textContent=s.lead
@@ -1051,8 +1922,9 @@ function resetTrace(){
 }
 choices.forEach((b,i)=>b.onclick=()=>{scenario=i;resetTrace()})
 function updateCaption(){
- one('#trace header span:first-child').textContent=(front?'Fig 01':'Fig 02')+'  /  '+(selected.fn?'Rule examples':'GL-MT3000')
- one('.note').textContent='Press 1–'+(selected.fn?9:4)+' to switch examples or drag the timeline to follow a request.'
+ one('#trace header span:first-child').textContent=(front?'Fig 01':'Fig 02')+'  /  '+(selected.fn?'Rule examples':selected.vendor||'GL-MT3000')
+ const count=selected.fn?ruleButtons.length:visibleButtons.length
+ one('.note').textContent=(count>1?'Press 1–'+count+' to switch examples. ':'')+'Drag the timeline to follow a request.'
 }
 function view(f){
  front=f;one('#diagramView').hidden=!f;one('#deviceView').hidden=f;one('#traceBtn').setAttribute('aria-pressed',f);one('#routerBtn').setAttribute('aria-pressed',!f)
