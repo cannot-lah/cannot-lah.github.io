@@ -205,6 +205,9 @@ body[data-theme=dark] .signal{stroke:white}
 #deviceView .signal{stroke-dasharray:4 110}
 #deviceView .route{stroke-width:4}
 .note{padding:0 7px 12px}
+.scope{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:24px 32px;margin:24px 7px 12px;padding-top:24px;border-top:1px solid var(--rule)}
+.scope p{margin-top:10px;font-size:15px;line-height:1.55;color:var(--dim)}
+.scope a{color:var(--signal);text-underline-offset:3px}
 @media(max-width:670px){
  #deviceView .trace-output{grid-column:1/-1;width:100%;text-align:center;font-size:11px}
  #deviceView footer{grid-template-columns:auto 1fr}
@@ -259,6 +262,23 @@ body[data-theme=dark] .signal{stroke:white}
 </div></div>
 <p class="context"><a href="https://github.com/Hari-Nagarajan/cannot-lah/blob/main/docs/testing.md#web-panel" target="_blank" rel="noopener">Tested on 4.9.0-op24</a> · <span></span></p>
 <p class="note" hidden>Traces show software permissions on the same hardware. Press 1–4 to switch examples or drag the timeline to follow a request.</p>
+<div class="scope">
+ <div>
+  <h2>Why start with the admin panel?</h2>
+  <p>On the Beryl AX, the same web server that accepts file uploads also handles requests for sensitive router settings. A bug in the upload code shouldn’t let an attacker run commands as root.</p>
+  <p>CannotLah runs the panel’s nginx workers without root privileges and blocks new outbound connections. The DNS resolver needs its own rules because it has to contact upstream servers.</p>
+ </div>
+ <div>
+  <h2>Why check a valid session?</h2>
+  <p>A compromised worker can serve a fake login page or copy a session token from your browser. That’s why a separate broker checks each privileged request, including the operation and its arguments.</p>
+  <p>The Sessions example shows how a rule can distinguish an admin from a viewer. The installed Beryl AX profile goes further. The panel can read DNS settings, but even an admin can’t change them through the panel.</p>
+ </div>
+ <div>
+  <h2>Beyond the router</h2>
+  <p>In a data center, a single power distribution unit (PDU) can power a rack of servers. <a href="https://claroty.com/team82/research/jumping-nat-to-shut-down-electric-devices">Researchers found flaws in Dataprobe’s iBoot-PDU</a> that let an attacker run code without signing in and cut power remotely.</p>
+  <p>The current profile covers the Beryl AX panel and its helpers. AI coding agents make it practical to <a href="https://github.com/Hari-Nagarajan/cannot-lah#sharing-the-work">build and share a security profile</a> once for everyone using the same model and firmware version.</p>
+ </div>
+</div>
 </main><script>
 const all=s=>[...document.querySelectorAll(s)],one=s=>document.querySelector(s)
 const panels=all('#deviceView section'),bar=one('#deviceView input'),play=one('#play'),out=one('#deviceView output')
